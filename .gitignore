@@ -1,0 +1,20 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.env
+.tmp/
+.pip-cache/
+data/
+
+
+# Локальные настройки, секреты и сгенерированные артефакты
+.env.*
+!.env.example
+web.env
+*.sqlite3*
+*.snapshot
+*.safetensors
+*.gguf
+*.pem
+*.key
+backups/

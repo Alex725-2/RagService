@@ -1,0 +1,30 @@
+name: mlpricepredictor-rag-web
+
+services:
+  backend:
+    image: "${RAG_WEB_BACKEND_IMAGE:?Set the verified backend image}"
+    environment:
+      Rag__BaseUrl: http://rag:8001/
+      Rag__PublicOrigin: "${RAG_PUBLIC_ORIGIN:?Set the public HTTPS origin}"
+      Rag__TrustedProxy: "${RAG_NGINX_IP:?Set the reserved Nginx IPv4 address}"
+      RAG_INTERNAL_TOKEN: "${RAG_INTERNAL_TOKEN:?Set the shared API token}"
+      RAG_ADMIN_PASSWORD: "${RAG_ADMIN_PASSWORD:?Set the admin password}"
+    networks: [private, rag_api, ml_live]
+  frontend:
+    image: "${RAG_WEB_FRONTEND_IMAGE:?Set the verified frontend image}"
+    networks:
+      edge: {}
+      private:
+        ipv4_address: "${RAG_NGINX_IP:?Set the reserved Nginx IPv4 address}"
+
+networks:
+  private:
+    ipam:
+      config:
+        - subnet: "${RAG_WEB_SUBNET:?Set a free non-overlapping IPv4 subnet}"
+  rag_api:
+    external: true
+    name: mlpricepredictor-rag-api
+  ml_live:
+    external: true
+    name: "${RAG_ML_NETWORK:?Set the working ML private network}"

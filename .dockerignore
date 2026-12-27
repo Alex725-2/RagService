@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!app/
+!app/*.py
+!demo/
+!demo/*.md
+!tests/
+!tests/seed_demo.py

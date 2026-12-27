@@ -1,0 +1,55 @@
+name: mlpricepredictor-rag
+
+services:
+  rag:
+    image: "${RAG_IMAGE:?Set the verified RagService image}"
+    build:
+      context: "${RAG_SOURCE_DIR:?Set the absolute RagService source path}"
+      dockerfile: "${RAG_DOCKERFILE:?Set the absolute rag.Dockerfile path}"
+    environment:
+      RAG_DATA_DIR: /data
+      RAG_OLLAMA_URL: http://ollama:11434
+      RAG_QDRANT_URL: http://qdrant:6333
+      RAG_INTERNAL_TOKEN: "${RAG_INTERNAL_TOKEN:?Set the shared API token}"
+      RAG_GENERATION_THREADS: "${RAG_GENERATION_THREADS:-2}"
+    networks: [rag_api, rag_data]
+    volumes: [rag_documents:/data]
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/ready', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:0.40.25
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_MAX_QUEUE: "4"
+    cpus: 2
+    mem_limit: 6g
+    networks: [rag_data]
+    volumes: [rag_models:/root/.ollama]
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    mem_limit: 768m
+    networks: [rag_data]
+    volumes: [rag_vectors:/qdrant/storage]
+    restart: unless-stopped
+
+networks:
+  rag_api:
+    internal: true
+    name: mlpricepredictor-rag-api
+  rag_data:
+    internal: true
+
+volumes:
+  rag_documents:
+  rag_models:
+  rag_vectors:
