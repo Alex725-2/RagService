@@ -80,6 +80,31 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual("failed", result.rag.status)
         self.assertEqual(504, result.rag.error.status)
 
+    def test_best_pdf_hit_can_use_the_full_context_budget(self):
+        document_id, revision, chunk = (str(uuid4()) for _ in range(3))
+        other = {"id": str(uuid4()), "score": .6, "payload": {
+            "document_id": str(uuid4()), "revision_id": str(uuid4()), "title": "Short note",
+            "text": "The office opens on Monday.",
+        }}
+        self.engine.storage.active_revisions.return_value = {revision, other["payload"]["revision_id"]}
+        for page, repetitions, expected in ((1, 45, True), (None, 45, False), (1, 100, False)):
+            with self.subTest(page=page, repetitions=repetitions):
+                hit = {"id": chunk, "score": .8, "payload": {
+                    "document_id": document_id, "revision_id": revision, "title": "Terms",
+                    "page": page, "text": "Coverage lasts up to 9 calendar days." +
+                    " Additional conditions apply." * repetitions,
+                }}
+                raw = '{"answer":"Coverage lasts up to 9 calendar days.","sources":[1]}'
+                with (patch.object(self.engine, "retrieve", return_value=([hit, other], 0, 0)),
+                      patch.object(self.engine, "generate", return_value=(raw, 1, models.Usage())) as generate,
+                      self.engine.intake(None) as session):
+                    response = self.engine.rag(models.Question(question="How long is coverage?"), session, "/api/v1")
+                self.assertEqual([expected, not expected], [f.used_in_context for f in response.fragments])
+                self.assertTrue(fits(generate.call_args.args[0]))
+                if expected:
+                    self.assertEqual(chunk, str(response.result.sources[0].chunk_id))
+                    self.assertEqual(["Coverage lasts up to 9 calendar days."], response.result.sources[0].evidence)
+
     def test_empty_collection_skips_embedding_and_model(self):
         self.engine.storage.active_revisions.return_value = set()
         with self.engine.intake(None) as session:

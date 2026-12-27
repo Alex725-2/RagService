@@ -239,7 +239,7 @@ class Generation:
         budget = max(RAG_PROMPT_LIMIT, len(prompt.encode("utf-8")) + 350)
         phase("retrieving")
         hits, embedded, searched = self.retrieve(body.question, deadline)
-        for hit in hits:
+        for rank, hit in enumerate(hits):
             if hit["score"] < self.config.relevance_threshold:
                 continue
             fragment = self.fragment(hit, prefix)
@@ -252,11 +252,16 @@ class Generation:
                                for number, sentence in enumerate(sentences, start_id)]
             payload["extracts"].extend(candidate_lines)
             candidate = template(RAG_SYSTEM, payload)
-            if fits(candidate) and len(candidate.encode("utf-8")) <= budget:
+            compact = len(candidate.encode("utf-8")) <= budget
+            # Первый PDF-чанк сохраняем целиком, чтобы не потерять связанные условия.
+            first_pdf = rank == 0 and fragment.page is not None
+            if fits(candidate) and (compact or first_pdf):
                 selected.append(fragment)
                 lines.update({line["id"]: (fragment, line["text"]) for line in candidate_lines})
                 prompt = candidate
-            elif candidate_lines:
+                if not compact:
+                    break
+            else:
                 del payload["extracts"][-len(candidate_lines):]
 
         sources = []
